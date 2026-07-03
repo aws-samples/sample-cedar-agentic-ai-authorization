@@ -53,23 +53,23 @@ _L3_PERMIT_POLICIES = _load_l3_permit_policies()
 
 # L3-001: data-bot + delete_records → admin + MFA + depth ≤ 2
 # L3-002: finance-agent + process_payment → (admin|finance_manager) + MFA + depth ≤ 3
-# L3-003: finance-agent + process_refund → (admin|finance_manager|support_lead) + MFA + depth ≤ 3
-# L3-004: data-bot + read_records → (admin|analyst|data_engineer) + depth ≤ 3
+# L3-003: finance-agent + refund → (admin|finance_manager|support_lead) + MFA + depth ≤ 3
+# L3-004: data-bot + query_records → (admin|analyst|data_engineer) + depth ≤ 3
 # L3-005: support-agent + read_tickets → (admin|support|support_lead) + depth ≤ 2
 
 _L3_RULES: list[tuple[str, str, set[str], bool, int]] = [
     ("data-bot",       "delete_records",  {"admin"},                                    True,  2),
     ("finance-agent",  "process_payment", {"admin", "finance_manager"},                 True,  3),
-    ("finance-agent",  "process_refund",  {"admin", "finance_manager", "support_lead"}, True,  3),
-    ("data-bot",       "read_records",    {"admin", "analyst", "data_engineer"},         False, 3),
+    ("finance-agent",  "refund",  {"admin", "finance_manager", "support_lead"}, True,  3),
+    ("data-bot",       "query_records",    {"admin", "analyst", "data_engineer"},         False, 3),
     ("support-agent",  "read_tickets",    {"admin", "support", "support_lead"},          False, 2),
 ]
 
 _KNOWN_AGENT_TOOL_PAIRS = [
     ("data-bot", "delete_records"),
     ("finance-agent", "process_payment"),
-    ("finance-agent", "process_refund"),
-    ("data-bot", "read_records"),
+    ("finance-agent", "refund"),
+    ("data-bot", "query_records"),
     ("support-agent", "read_tickets"),
 ]
 

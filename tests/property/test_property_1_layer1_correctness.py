@@ -55,14 +55,14 @@ _L1_PERMIT_POLICIES = _load_l1_permit_policies()
 # Each rule: (agent_id, tool_id, min_trust, required_namespace, requires_production)
 _L1_RULES = [
     ("finance-agent", "process_payment", 3, "payments", True),   # L1-001
-    ("finance-agent", "process_refund",  3, "payments", True),   # L1-002
-    ("data-bot",      "read_records",    2, "data",     False),  # L1-003
+    ("finance-agent", "refund",  3, "payments", True),   # L1-002
+    ("data-bot",      "query_records",    2, "data",     False),  # L1-003
     ("data-bot",      "delete_records",  4, "data",     True),   # L1-004
     ("support-agent", "read_tickets",    1, "support",  False),  # L1-005
 ]
 
 _KNOWN_AGENTS = ["finance-agent", "data-bot", "support-agent"]
-_KNOWN_TOOLS = ["process_payment", "process_refund", "read_records", "delete_records", "read_tickets"]
+_KNOWN_TOOLS = ["process_payment", "refund", "query_records", "delete_records", "read_tickets"]
 _NAMESPACES = ["payments", "data", "support", "unknown"]
 _LIFECYCLE_STAGES = ["production", "staging", "development", "testing"]
 

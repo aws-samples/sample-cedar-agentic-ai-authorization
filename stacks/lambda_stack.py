@@ -189,6 +189,20 @@ class LambdaStack(cdk.Stack):
         if kms_key:
             kms_key.grant_decrypt(self.mcp_adapter.function)
             kms_key.grant_decrypt(self.cedar_evaluator.function)
+            # Rotation Lambda needs encrypt/decrypt for key rotation.
+            # Using an inline policy instead of key grant to avoid
+            # circular dependency (KmsStack ↔ LambdaStack).
+            self.context_signer._rotation_function.add_to_role_policy(
+                iam.PolicyStatement(
+                    actions=[
+                        "kms:Decrypt",
+                        "kms:Encrypt",
+                        "kms:GenerateDataKey",
+                    ],
+                    resources=[kms_key.key_arn],
+                    effect=iam.Effect.ALLOW,
+                )
+            )
 
         # ── API Gateway REST API ─────────────────────────────────
         # Access log group for API Gateway

@@ -5,7 +5,7 @@
 permit(
   principal == AgentAuthz::Agent::"finance-agent",
   action == AgentAuthz::Action::"invoke_tool",
-  resource == AgentAuthz::Tool::"process_refund"
+  resource == AgentAuthz::Tool::"refund"
 ) when {
   principal.trust_level >= 3 &&
   principal.namespace == "payments" &&

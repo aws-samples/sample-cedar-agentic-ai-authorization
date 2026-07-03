@@ -88,12 +88,13 @@ class CedarEvaluatorLambda(Construct):
             ),
         )
 
-        # Provisioned concurrency disabled for initial deployment.
-        # Enable after verifying Lambda cold start with bundled dependencies.
-        # self.alias = self.function.add_alias(
-        #     "live",
-        #     provisioned_concurrent_executions=provisioned_concurrency,
-        # )
+        # Provisioned concurrency via Lambda alias for consistent
+        # sub-millisecond cold start latency on the Cedar evaluation path.
+        if provisioned_concurrency > 0:
+            self.alias = self.function.add_alias(
+                "live",
+                provisioned_concurrent_executions=provisioned_concurrency,
+            )
 
         # ── IAM: verifiedpermissions:IsAuthorized ─────────────────
         if not policy_store_id:

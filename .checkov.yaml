@@ -1,0 +1,18 @@
+skip-path:
+  - cdk.out
+  - lambda/pydantic
+  - lambda/pydantic_core
+  - lambda/jsonschema
+  - lambda/jsonschema_specifications
+  - lambda/referencing
+  - lambda/rpds
+  - lambda/attrs
+  - lambda/attr
+  - lambda/annotated_types
+  - lambda/typing_inspection
+  - lambda/cedarpy
+  - lambda/bin
+  - lambda/cedar
+  - .venv
+  - .hypothesis
+  - tests/unit/__snapshots__

@@ -42,7 +42,7 @@ class RateLimitRule:
 
     rule_id: str
     description: str
-    partition_key_template: str  # e.g., "user:{user_id}:tool:process_refund"
+    partition_key_template: str  # e.g., "user:{user_id}:tool:refund"
     max_count: int
     window_seconds: int
     deny_message: str
@@ -54,11 +54,11 @@ DEFAULT_RATE_LIMITS: list[RateLimitRule] = [
     RateLimitRule(
         rule_id="RL-001",
         description="Max 5 refunds per hour per user",
-        partition_key_template="user:{user_id}:tool:process_refund",
+        partition_key_template="user:{user_id}:tool:refund",
         max_count=5,
         window_seconds=3600,
         deny_message="Rate limit exceeded: max 5 refunds per hour",
-        tool_match="process_refund",
+        tool_match="refund",
     ),
     RateLimitRule(
         rule_id="RL-002",

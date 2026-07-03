@@ -5,8 +5,9 @@
 
 Layer 1 (agent-to-tool) is evaluated locally using the cedarpy SDK for
 sub-millisecond latency. Layers 2 and 3 are evaluated via Amazon Verified
-Permissions (AVP) using the IsAuthorized API, which retrieves policies
-from the deployed policy store.
+Permissions (AVP) using the IsAuthorized API. L1 is kept local to prevent
+L1 permit policies from conflicting with L3 user-auth policies (both use
+the invoke_tool action on Agent→Tool).
 
 Evaluation order: L1 → L2 → L3, short-circuiting on the first DENY.
 
@@ -678,7 +679,7 @@ def evaluate(envelope: dict) -> AuthzDecision:
             ),
         )
 
-    # Primary Cedar request (used for L1 local evaluation)
+    # Primary Cedar request (used for local cedarpy evaluation)
     cedar_request = {
         "principal": f'AgentAuthz::Agent::"{source_agent_id}"',
         "action": cedar_action,
@@ -687,6 +688,10 @@ def evaluate(envelope: dict) -> AuthzDecision:
     }
 
     # ── Layer 1: Agent-to-Tool (local cedarpy) ────────────────────
+    # L1 is evaluated locally via cedarpy for sub-millisecond latency
+    # and to isolate L1 permit decisions from L3 user-auth policies
+    # (both use invoke_tool action and would conflict in a single
+    # AVP IsAuthorized call).
     l1_result = _evaluate_layer_local(
         "L1", _policy_cache["L1_permit"], _policy_cache["L1_forbid"],
         cedar_request, entities,

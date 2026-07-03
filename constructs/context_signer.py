@@ -4,24 +4,45 @@
 """CDK construct for AWS Secrets Manager HMAC-SHA256 signing key.
 
 Creates an AWS Secrets Manager secret for the HMAC-SHA256 signing key
-used to sign and verify the Originating User Context. Configures
-automatic rotation on a 90-day cycle.
+used to sign and verify the Originating User Context. The secret supports
+automatic rotation via a custom rotation Lambda that preserves the
+previous key for a 24-hour grace period.
+
+Rotation is configured post-deployment using the AWS CLI or console to
+avoid circular CDK cross-stack dependencies between KmsStack and
+LambdaStack. See the deployment README for rotation setup instructions.
 
 Validates: Requirements 7.1, 7.4
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional
 
 import aws_cdk as cdk
+import aws_cdk.aws_iam as iam
 import aws_cdk.aws_kms as kms
+import aws_cdk.aws_lambda as _lambda
 import aws_cdk.aws_secretsmanager as secretsmanager
 from constructs import Construct
+
+_ROTATION_LAMBDA_DIR = str(
+    Path(__file__).resolve().parent.parent / "lambda" / "rotation"
+)
 
 
 class ContextSigner(Construct):
     """CDK construct for the HMAC-SHA256 signing key in AWS Secrets Manager.
+
+    Creates the signing key secret and a rotation Lambda function. The
+    rotation Lambda generates a new 64-character alphanumeric key on each
+    rotation cycle and stores the previous key in a JSON structure that the
+    signature verifier uses during the 24-hour grace period.
+
+    Rotation schedule is configured post-deployment to avoid circular
+    cross-stack CDK dependencies. The rotation Lambda is deployed and
+    granted the necessary permissions.
 
     Args:
         scope: CDK construct scope.
@@ -57,10 +78,52 @@ class ContextSigner(Construct):
             encryption_key=encryption_key,
         )
 
-        # Note: Automatic rotation for HMAC keys requires a custom
-        # rotation Lambda (not a hosted RDS rotator). For the initial
-        # deployment we rely on manual rotation via the AWS console
-        # or a future custom rotation Lambda.
+        # ── Rotation Lambda ──────────────────────────────────────
+        # Deployed alongside the secret. Rotation schedule is configured
+        # post-deployment via AWS CLI to avoid CDK cross-stack cycles:
+        #   aws secretsmanager rotate-secret \
+        #     --secret-id agent-authz/signing-key \
+        #     --rotation-lambda-arn <RotationFunctionArn output> \
+        #     --rotation-rules AutomaticallyAfterDays=90
+        self._rotation_function = _lambda.Function(
+            self,
+            "RotationFunction",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="rotation_handler.handler",
+            code=_lambda.Code.from_asset(_ROTATION_LAMBDA_DIR),
+            timeout=cdk.Duration.seconds(30),
+            description="Rotates HMAC-SHA256 signing key with previous key grace period",
+        )
+
+        # Grant the rotation Lambda permissions to manage the secret
+        self._rotation_function.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=[
+                    "secretsmanager:GetSecretValue",
+                    "secretsmanager:PutSecretValue",
+                    "secretsmanager:DescribeSecret",
+                    "secretsmanager:UpdateSecretVersionStage",
+                ],
+                resources=[self.secret.secret_arn],
+                effect=iam.Effect.ALLOW,
+            )
+        )
+
+        # Allow Secrets Manager to invoke the rotation Lambda
+        self._rotation_function.add_permission(
+            "SecretsManagerInvoke",
+            principal=iam.ServicePrincipal("secretsmanager.amazonaws.com"),
+            action="lambda:InvokeFunction",
+        )
+
+        # Output the rotation function ARN for post-deployment setup
+        cdk.CfnOutput(
+            cdk.Stack.of(self),
+            "RotationFunctionArn",
+            value=self._rotation_function.function_arn,
+            description="Rotation Lambda ARN for signing key auto-rotation setup",
+            export_name="MasolRotationFunctionArn",
+        )
 
     @property
     def secret_arn(self) -> str:

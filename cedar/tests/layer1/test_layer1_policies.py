@@ -74,19 +74,19 @@ class TestL1001FinancePayments:
         assert result.allowed is False
 
 
-# ── L1-002: finance-agent → process_refund ───────────────────────
+# ── L1-002: finance-agent → refund ───────────────────────
 
 
 class TestL1002FinanceRefunds:
     """L1-002: Finance agent can invoke refund tools."""
 
-    def test_permit_finance_agent_process_refund(self, layer1_permit_policies):
-        """Finance agent with correct attrs can invoke process_refund."""
+    def test_permit_finance_agent_refund(self, layer1_permit_policies):
+        """Finance agent with correct attrs can invoke refund."""
         entities = [
             make_agent_entity("finance-agent", trust_level=3, namespace="payments", lifecycle_stage="production"),
-            make_tool_entity("process_refund", namespace="payments", risk_level="high"),
+            make_tool_entity("refund", namespace="payments", risk_level="high"),
         ]
-        request = make_invoke_request("finance-agent", "process_refund")
+        request = make_invoke_request("finance-agent", "refund")
         result = cedarpy.is_authorized(request, layer1_permit_policies, entities)
         assert result.allowed is True
 
@@ -94,26 +94,26 @@ class TestL1002FinanceRefunds:
         """Finance agent with trust_level < 3 is denied for refunds."""
         entities = [
             make_agent_entity("finance-agent", trust_level=2, namespace="payments", lifecycle_stage="production"),
-            make_tool_entity("process_refund", namespace="payments", risk_level="high"),
+            make_tool_entity("refund", namespace="payments", risk_level="high"),
         ]
-        request = make_invoke_request("finance-agent", "process_refund")
+        request = make_invoke_request("finance-agent", "refund")
         result = cedarpy.is_authorized(request, layer1_permit_policies, entities)
         assert result.allowed is False
 
 
-# ── L1-003: data-bot → read_records ──────────────────────────────
+# ── L1-003: data-bot → query_records ──────────────────────────────
 
 
 class TestL1003DataRead:
     """L1-003: Data agent can read records."""
 
-    def test_permit_data_bot_read_records(self, layer1_permit_policies):
-        """Data-bot with correct attrs can invoke read_records."""
+    def test_permit_data_bot_query_records(self, layer1_permit_policies):
+        """Data-bot with correct attrs can invoke query_records."""
         entities = [
             make_agent_entity("data-bot", trust_level=2, namespace="data", lifecycle_stage="production"),
-            make_tool_entity("read_records", namespace="data", risk_level="low"),
+            make_tool_entity("query_records", namespace="data", risk_level="low"),
         ]
-        request = make_invoke_request("data-bot", "read_records")
+        request = make_invoke_request("data-bot", "query_records")
         result = cedarpy.is_authorized(request, layer1_permit_policies, entities)
         assert result.allowed is True
 
@@ -121,9 +121,9 @@ class TestL1003DataRead:
         """Data-bot with trust_level < 2 is denied."""
         entities = [
             make_agent_entity("data-bot", trust_level=1, namespace="data", lifecycle_stage="production"),
-            make_tool_entity("read_records", namespace="data", risk_level="low"),
+            make_tool_entity("query_records", namespace="data", risk_level="low"),
         ]
-        request = make_invoke_request("data-bot", "read_records")
+        request = make_invoke_request("data-bot", "query_records")
         result = cedarpy.is_authorized(request, layer1_permit_policies, entities)
         assert result.allowed is False
 
@@ -131,9 +131,9 @@ class TestL1003DataRead:
         """Data-bot with wrong namespace is denied."""
         entities = [
             make_agent_entity("data-bot", trust_level=2, namespace="payments", lifecycle_stage="production"),
-            make_tool_entity("read_records", namespace="data", risk_level="low"),
+            make_tool_entity("query_records", namespace="data", risk_level="low"),
         ]
-        request = make_invoke_request("data-bot", "read_records")
+        request = make_invoke_request("data-bot", "query_records")
         result = cedarpy.is_authorized(request, layer1_permit_policies, entities)
         assert result.allowed is False
 

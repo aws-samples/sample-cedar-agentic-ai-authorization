@@ -16,8 +16,9 @@ class CedarPolicyStore(Construct):
     """Creates an Amazon Verified Permissions policy store with Cedar schemas and policies.
 
     Deploys the Cedar entity schema, context schema, and Layer 2 + Layer 3
-    policies to the policy store. Layer 1 policies are deployed separately
-    to the AgentCore Policy Service.
+    policies to the policy store. Layer 1 policies are evaluated locally
+    via cedarpy in the Cedar Evaluator Lambda to prevent conflicts with
+    L3 policies (both use the invoke_tool action on Agent→Tool entities).
     """
 
     def __init__(
@@ -49,7 +50,10 @@ class CedarPolicyStore(Construct):
             description="AgentAuthz least-privilege authorization - Cedar policy store",
         )
 
-        # Deploy Layer 2 and Layer 3 policies
+        # Deploy L2 and L3 policies to the policy store.
+        # L1 policies are evaluated locally via cedarpy to prevent
+        # conflicts with L3 policies (both use invoke_tool action on
+        # Agent→Tool, and AVP evaluates all policies in a single call).
         self._deploy_policies(cedar_path / "policies" / "layer2-agent-to-agent", "L2")
         self._deploy_policies(cedar_path / "policies" / "layer3-originating-user-auth", "L3")
 
@@ -84,7 +88,7 @@ class CedarPolicyStore(Construct):
 
             avp.CfnPolicy(
                 self,
-                f"Policy-{policy_id}",
+                f"Policy-{layer_prefix}-{policy_id}",
                 policy_store_id=self.policy_store.attr_policy_store_id,
                 definition=avp.CfnPolicy.PolicyDefinitionProperty(
                     static=avp.CfnPolicy.StaticPolicyDefinitionProperty(

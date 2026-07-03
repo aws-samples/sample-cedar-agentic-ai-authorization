@@ -52,15 +52,15 @@ _VALID_COMBOS = [
      "orchestrator", "admin", True, 3, 3),
     ("finance-agent", 4, "payments", "production", "process_payment",
      "orchestrator", "finance_manager", True, 2, 3),
-    # finance-agent → process_refund
-    ("finance-agent", 3, "payments", "production", "process_refund",
+    # finance-agent → refund
+    ("finance-agent", 3, "payments", "production", "refund",
      "orchestrator", "support_lead", True, 1, 3),
-    # data-bot → read_records: L1 needs trust≥2, ns=data
+    # data-bot → query_records: L1 needs trust≥2, ns=data
     # L2 needs orchestrator→data-bot, depth≤3
     # L3 needs (admin|analyst|data_engineer) + depth≤3
-    ("data-bot", 2, "data", "production", "read_records",
+    ("data-bot", 2, "data", "production", "query_records",
      "orchestrator", "analyst", False, 1, 3),
-    ("data-bot", 3, "data", "production", "read_records",
+    ("data-bot", 3, "data", "production", "query_records",
      "orchestrator", "data_engineer", True, 0, 2),
     # data-bot → delete_records: L1 needs trust≥4, ns=data, prod
     # L2 needs orchestrator→data-bot, depth≤3
@@ -171,7 +171,7 @@ def test_three_layer_conjunction_and_deny_identification(
         actual_ns = "broken"
     elif break_l1 == "wrong_stage":
         # Only matters for rules that require production
-        if tool_id in ("process_payment", "process_refund", "delete_records"):
+        if tool_id in ("process_payment", "refund", "delete_records"):
             actual_stage = "staging"
 
     # Optionally break L3
@@ -182,7 +182,7 @@ def test_three_layer_conjunction_and_deny_identification(
         actual_role = "guest"
     elif break_l3 == "no_mfa":
         # Only matters for rules that require MFA
-        if tool_id in ("delete_records", "process_payment", "process_refund"):
+        if tool_id in ("delete_records", "process_payment", "refund"):
             actual_mfa = False
     elif break_l3 == "deep_depth":
         actual_depth = max_depth_l3 + 1
@@ -227,8 +227,8 @@ def test_three_layer_conjunction_and_deny_identification(
 
 _L1_RULES = [
     ("finance-agent", "process_payment", 3, "payments", True),
-    ("finance-agent", "process_refund",  3, "payments", True),
-    ("data-bot",      "read_records",    2, "data",     False),
+    ("finance-agent", "refund",  3, "payments", True),
+    ("data-bot",      "query_records",    2, "data",     False),
     ("data-bot",      "delete_records",  4, "data",     True),
     ("support-agent", "read_tickets",    1, "support",  False),
 ]
@@ -242,8 +242,8 @@ _L2_RULES = [
 _L3_RULES: list[tuple[str, str, set[str], bool, int]] = [
     ("data-bot",      "delete_records",  {"admin"},                                    True,  2),
     ("finance-agent", "process_payment", {"admin", "finance_manager"},                 True,  3),
-    ("finance-agent", "process_refund",  {"admin", "finance_manager", "support_lead"}, True,  3),
-    ("data-bot",      "read_records",    {"admin", "analyst", "data_engineer"},         False, 3),
+    ("finance-agent", "refund",  {"admin", "finance_manager", "support_lead"}, True,  3),
+    ("data-bot",      "query_records",    {"admin", "analyst", "data_engineer"},         False, 3),
     ("support-agent", "read_tickets",    {"admin", "support", "support_lead"},          False, 2),
 ]
 

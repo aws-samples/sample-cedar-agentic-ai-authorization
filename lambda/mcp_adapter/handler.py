@@ -3,10 +3,23 @@
 
 """MCP Protocol Adapter Lambda handler.
 
-Entry point that wires together mcp_parser → guardrails_client →
-envelope_builder → synchronous invoke of Cedar Evaluator Lambda.
+Entry point that wires together JWT claim extraction → mcp_parser →
+guardrails_client → envelope_builder → synchronous invoke of Cedar
+Evaluator Lambda.
 
-Validates: Requirements 5.1, 5.2, 5.3, 5.4, 7.5
+The adapter extracts verified claims from the JWT (validated by the
+Amazon Cognito Authorizer on API Gateway) and maps them to Cedar
+context attributes:
+    JWT sub   -> context.originating_user.user_id
+    JWT role  -> context.originating_user.role
+    JWT amr   -> context.originating_user.mfa_verified
+    JWT amr   -> context.originating_user.authentication_method
+    JWT sid   -> context.originating_user.session_id
+
+Falls back to _meta.user_context when no JWT claims are available
+(IAM auth path or local testing).
+
+Validates: Requirements 2.1, 5.1, 5.2, 5.3, 5.4, 7.5
 """
 
 from __future__ import annotations
@@ -23,6 +36,7 @@ import boto3
 _parser_mod = importlib.import_module("mcp_adapter.mcp_parser")
 _guardrails_mod = importlib.import_module("mcp_adapter.guardrails_client")
 _envelope_mod = importlib.import_module("mcp_adapter.envelope_builder")
+_jwt_mod = importlib.import_module("mcp_adapter.jwt_extractor")
 
 parse_mcp_message = _parser_mod.parse_mcp_message
 McpParseError = _parser_mod.McpParseError
@@ -32,6 +46,8 @@ GuardrailsUnavailableError = _guardrails_mod.GuardrailsUnavailableError
 
 build_envelope = _envelope_mod.build_envelope
 EnvelopeBuildError = _envelope_mod.EnvelopeBuildError
+
+extract_user_context_from_jwt = _jwt_mod.extract_user_context_from_jwt
 
 logger = logging.getLogger(__name__)
 logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
@@ -54,9 +70,15 @@ def _get_lambda_client():
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     """Lambda handler for the MCP Protocol Adapter.
 
-    Receives an API Gateway event, parses the MCP JSON-RPC message,
-    applies Amazon Bedrock Guardrails content filtering, builds a signed
-    Request Envelope, and invokes the Cedar Evaluator Lambda.
+    Receives an API Gateway event, extracts verified JWT claims from the
+    Cognito authorizer, parses the MCP JSON-RPC message, applies Amazon
+    Bedrock Guardrails content filtering, builds a signed Request Envelope,
+    and invokes the Cedar Evaluator Lambda.
+
+    The adapter extracts verified claims from the token (validated by
+    Amazon Cognito Authorizer at API Gateway) and maps them to Cedar
+    context attributes. If no JWT claims are available (IAM auth path),
+    falls back to user context from the MCP _meta envelope.
 
     Args:
         event: API Gateway proxy event with the MCP message in ``body``.
@@ -68,23 +90,46 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     request_id: str | None = None
 
     try:
-        # 1. Parse the API Gateway event body as JSON
+        # 1. Extract verified user context from JWT claims (Cognito authorizer)
+        #    API Gateway validates the JWT signature against the user pool's
+        #    public keys. Verified claims are in requestContext.authorizer.claims.
+        jwt_user_context = extract_user_context_from_jwt(event)
+
+        # 2. Parse the API Gateway event body as JSON
         body = _parse_event_body(event)
 
-        # 2. Parse the MCP JSON-RPC message
+        # 3. Parse the MCP JSON-RPC message
         parsed = parse_mcp_message(body)
         request_id = parsed.request_id
 
-        # 3. Apply Amazon Bedrock Guardrails content filtering
+        # 4. Override user context with JWT-extracted claims when available.
+        #    JWT claims take precedence over _meta.user_context because they
+        #    are cryptographically verified by the Cognito authorizer, whereas
+        #    _meta values are self-reported by the calling agent.
+        if jwt_user_context is not None:
+            logger.info(
+                "Using JWT-verified user context for user_id=%s role=%s mfa=%s",
+                jwt_user_context.user_id,
+                jwt_user_context.role,
+                jwt_user_context.mfa_verified,
+            )
+            parsed.user_context = jwt_user_context
+        elif parsed.user_context is not None:
+            logger.info(
+                "No JWT claims available; using _meta.user_context (user_id=%s)",
+                parsed.user_context.user_id,
+            )
+
+        # 5. Apply Amazon Bedrock Guardrails content filtering
         content_filter_result = apply_guardrail(body)
 
-        # 4. Build the signed Request Envelope
+        # 6. Build the signed Request Envelope
         envelope = build_envelope(parsed, content_filter_result)
 
-        # 5. Invoke the Cedar Evaluator Lambda synchronously
+        # 7. Invoke the Cedar Evaluator Lambda synchronously
         evaluation_result = _invoke_cedar_evaluator(envelope)
 
-        # 6. Return the evaluation result
+        # 8. Return the evaluation result
         return _success_response(evaluation_result)
 
     except McpParseError as exc:

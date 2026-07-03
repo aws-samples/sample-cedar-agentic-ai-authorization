@@ -197,7 +197,7 @@ class TestL3002FinancePayments:
         assert result.allowed is False
 
 
-# ── L3-003: process_refund requires finance roles + MFA ──────────
+# ── L3-003: refund requires finance roles + MFA ──────────
 
 
 class TestL3003FinanceRefunds:
@@ -207,13 +207,13 @@ class TestL3003FinanceRefunds:
         """Admin with MFA can process refunds."""
         entities = [
             make_agent_entity("finance-agent", trust_level=3, namespace="payments"),
-            make_tool_entity("process_refund", namespace="payments", risk_level="high"),
+            make_tool_entity("refund", namespace="payments", risk_level="high"),
         ]
         context = {
             "originating_user": _user_context(role="admin", mfa_verified=True),
             "delegation_depth": 1,
         }
-        request = make_invoke_request("finance-agent", "process_refund", context)
+        request = make_invoke_request("finance-agent", "refund", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is True
 
@@ -221,13 +221,13 @@ class TestL3003FinanceRefunds:
         """Support lead with MFA can process refunds."""
         entities = [
             make_agent_entity("finance-agent", trust_level=3, namespace="payments"),
-            make_tool_entity("process_refund", namespace="payments", risk_level="high"),
+            make_tool_entity("refund", namespace="payments", risk_level="high"),
         ]
         context = {
             "originating_user": _user_context(role="support_lead", mfa_verified=True),
             "delegation_depth": 1,
         }
-        request = make_invoke_request("finance-agent", "process_refund", context)
+        request = make_invoke_request("finance-agent", "refund", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is True
 
@@ -235,13 +235,13 @@ class TestL3003FinanceRefunds:
         """Analyst cannot process refunds."""
         entities = [
             make_agent_entity("finance-agent", trust_level=3, namespace="payments"),
-            make_tool_entity("process_refund", namespace="payments", risk_level="high"),
+            make_tool_entity("refund", namespace="payments", risk_level="high"),
         ]
         context = {
             "originating_user": _user_context(role="analyst", mfa_verified=True),
             "delegation_depth": 1,
         }
-        request = make_invoke_request("finance-agent", "process_refund", context)
+        request = make_invoke_request("finance-agent", "refund", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is False
 
@@ -249,18 +249,18 @@ class TestL3003FinanceRefunds:
         """Finance manager without MFA cannot process refunds."""
         entities = [
             make_agent_entity("finance-agent", trust_level=3, namespace="payments"),
-            make_tool_entity("process_refund", namespace="payments", risk_level="high"),
+            make_tool_entity("refund", namespace="payments", risk_level="high"),
         ]
         context = {
             "originating_user": _user_context(role="finance_manager", mfa_verified=False),
             "delegation_depth": 1,
         }
-        request = make_invoke_request("finance-agent", "process_refund", context)
+        request = make_invoke_request("finance-agent", "refund", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is False
 
 
-# ── L3-004: read_records requires analyst role ───────────────────
+# ── L3-004: query_records requires analyst role ───────────────────
 
 
 class TestL3004AnalystReadRecords:
@@ -270,13 +270,13 @@ class TestL3004AnalystReadRecords:
         """Analyst can read records (no MFA required)."""
         entities = [
             make_agent_entity("data-bot", trust_level=2, namespace="data"),
-            make_tool_entity("read_records", namespace="data", risk_level="low"),
+            make_tool_entity("query_records", namespace="data", risk_level="low"),
         ]
         context = {
             "originating_user": _user_context(role="analyst", mfa_verified=False),
             "delegation_depth": 1,
         }
-        request = make_invoke_request("data-bot", "read_records", context)
+        request = make_invoke_request("data-bot", "query_records", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is True
 
@@ -284,13 +284,13 @@ class TestL3004AnalystReadRecords:
         """Data engineer can read records."""
         entities = [
             make_agent_entity("data-bot", trust_level=2, namespace="data"),
-            make_tool_entity("read_records", namespace="data", risk_level="low"),
+            make_tool_entity("query_records", namespace="data", risk_level="low"),
         ]
         context = {
             "originating_user": _user_context(role="data_engineer", mfa_verified=False),
             "delegation_depth": 1,
         }
-        request = make_invoke_request("data-bot", "read_records", context)
+        request = make_invoke_request("data-bot", "query_records", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is True
 
@@ -298,13 +298,13 @@ class TestL3004AnalystReadRecords:
         """Support user cannot read records."""
         entities = [
             make_agent_entity("data-bot", trust_level=2, namespace="data"),
-            make_tool_entity("read_records", namespace="data", risk_level="low"),
+            make_tool_entity("query_records", namespace="data", risk_level="low"),
         ]
         context = {
             "originating_user": _user_context(role="support", mfa_verified=True),
             "delegation_depth": 1,
         }
-        request = make_invoke_request("data-bot", "read_records", context)
+        request = make_invoke_request("data-bot", "query_records", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is False
 
@@ -312,13 +312,13 @@ class TestL3004AnalystReadRecords:
         """Analyst denied when depth > 3."""
         entities = [
             make_agent_entity("data-bot", trust_level=2, namespace="data"),
-            make_tool_entity("read_records", namespace="data", risk_level="low"),
+            make_tool_entity("query_records", namespace="data", risk_level="low"),
         ]
         context = {
             "originating_user": _user_context(role="analyst", mfa_verified=False),
             "delegation_depth": 4,
         }
-        request = make_invoke_request("data-bot", "read_records", context)
+        request = make_invoke_request("data-bot", "query_records", context)
         result = cedarpy.is_authorized(request, layer3_permit_policies, entities)
         assert result.allowed is False
 

@@ -31,11 +31,11 @@ TOOL_REGISTRY: dict[str, ToolMetadata] = {
     "process_payment": ToolMetadata(
         tool_id="process_payment",
         namespace="payments",
-        risk_level="high",
+        risk_level="medium",
         data_classification="restricted",
     ),
-    "process_refund": ToolMetadata(
-        tool_id="process_refund",
+    "refund": ToolMetadata(
+        tool_id="refund",
         namespace="payments",
         risk_level="high",
         data_classification="restricted",
@@ -46,8 +46,8 @@ TOOL_REGISTRY: dict[str, ToolMetadata] = {
         risk_level="critical",
         data_classification="restricted",
     ),
-    "read_records": ToolMetadata(
-        tool_id="read_records",
+    "query_records": ToolMetadata(
+        tool_id="query_records",
         namespace="data",
         risk_level="low",
         data_classification="internal",

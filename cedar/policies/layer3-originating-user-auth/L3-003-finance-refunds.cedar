@@ -5,7 +5,7 @@
 permit(
   principal == AgentAuthz::Agent::"finance-agent",
   action == AgentAuthz::Action::"invoke_tool",
-  resource == AgentAuthz::Tool::"process_refund"
+  resource == AgentAuthz::Tool::"refund"
 ) when {
   (context.originating_user.role == "admin" || context.originating_user.role == "finance_manager" || context.originating_user.role == "support_lead") &&
   context.originating_user.mfa_verified == true &&

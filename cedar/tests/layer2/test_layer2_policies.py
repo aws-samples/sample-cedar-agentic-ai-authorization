@@ -40,7 +40,7 @@ class TestL2001OrchestratorFinance:
         ]
         context = {
             "delegation_depth": 1,
-            "target_capabilities": ["process_payment", "process_refund"],
+            "target_capabilities": ["process_payment", "refund"],
             "requested_capabilities": ["process_payment"],
         }
         request = make_delegate_request("orchestrator", "finance-agent", context)
@@ -71,7 +71,7 @@ class TestL2001OrchestratorFinance:
         context = {
             "delegation_depth": 1,
             "target_capabilities": ["process_payment"],
-            "requested_capabilities": ["process_payment", "process_refund"],
+            "requested_capabilities": ["process_payment", "refund"],
         }
         request = make_delegate_request("orchestrator", "finance-agent", context)
         result = cedarpy.is_authorized(request, layer2_permit_policies, entities)
@@ -107,8 +107,8 @@ class TestL2002OrchestratorData:
         ]
         context = {
             "delegation_depth": 1,
-            "target_capabilities": ["read_records", "delete_records"],
-            "requested_capabilities": ["read_records"],
+            "target_capabilities": ["query_records", "delete_records"],
+            "requested_capabilities": ["query_records"],
         }
         request = make_delegate_request("orchestrator", "data-bot", context)
         result = cedarpy.is_authorized(request, layer2_permit_policies, entities)
@@ -122,8 +122,8 @@ class TestL2002OrchestratorData:
         ]
         context = {
             "delegation_depth": 4,
-            "target_capabilities": ["read_records"],
-            "requested_capabilities": ["read_records"],
+            "target_capabilities": ["query_records"],
+            "requested_capabilities": ["query_records"],
         }
         request = make_delegate_request("orchestrator", "data-bot", context)
         result = cedarpy.is_authorized(request, layer2_permit_policies, entities)
@@ -211,8 +211,8 @@ class TestL2004DelegationDepthLimit:
         ]
         context = {
             "delegation_depth": 100,
-            "target_capabilities": ["read_records"],
-            "requested_capabilities": ["read_records"],
+            "target_capabilities": ["query_records"],
+            "requested_capabilities": ["query_records"],
         }
         request = make_delegate_request("orchestrator", "data-bot", context)
         result = cedarpy.is_authorized(request, layer2_forbid_depth, entities)
@@ -254,8 +254,8 @@ class TestL2999DefaultDenyDelegation:
         ]
         context = {
             "delegation_depth": 1,
-            "target_capabilities": ["read_records"],
-            "requested_capabilities": ["read_records"],
+            "target_capabilities": ["query_records"],
+            "requested_capabilities": ["query_records"],
         }
         request = make_delegate_request("finance-agent", "data-bot", context)
         result = cedarpy.is_authorized(request, layer2_deny_policy, entities)
