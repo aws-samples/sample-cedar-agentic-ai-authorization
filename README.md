@@ -61,6 +61,8 @@ A request is permitted only if all three layers return PERMIT. Evaluation halts 
 This policy permits the finance-agent to invoke the process_payment tool only when three conditions are met: the agent's trust score is at least 3, it belongs to the "payments" namespace, and it's deployed in the "production" lifecycle stage.
 
 > **Important:** The reference implementation accepts agent attributes from the request payload for simplicity. Production deployments must validate agent attributes against an authoritative source (such as the Amazon Verified Permissions entity store) to prevent a compromised agent from escalating its own trust level.
+>
+> The same applies to `delegation_chain` and `delegation_depth`. The sample reads both from the request. It rejects a request that reports a depth lower than the number of hops it lists, but it can't detect hops that the caller leaves out of the chain. Production deployments must derive the depth from a trusted delegation record, such as one kept by a trusted service, and not from the request.
 
 ```cedar
 // L1-001: Finance agent can invoke payment tools
@@ -160,7 +162,7 @@ An admin with MFA requests the same operation, but the delegation chain has six 
 | L2 | **DENY** | Depth of six exceeds the hard limit of five |
 | **Overall** | **DENY** | Denying layer: L2 (L3 not evaluated) |
 
-Even an authorized admin can't bypass the delegation depth constraint.
+When the depth is derived from a trusted delegation record, even an authorized admin can't bypass the delegation depth constraint. In this sample the depth comes from the request, so see the note on trusted sources earlier in this README.
 
 ## Prerequisites
 

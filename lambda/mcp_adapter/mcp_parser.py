@@ -115,7 +115,7 @@ def parse_mcp_message(message: dict) -> ParsedMcpRequest:
     agent_identity = _extract_agent_identity(meta)
     user_context = _extract_user_context(meta)
     delegation_chain = _extract_delegation_chain(meta)
-    delegation_depth = _extract_delegation_depth(meta)
+    delegation_depth = _resolve_delegation_depth(meta, delegation_chain)
 
     return ParsedMcpRequest(
         jsonrpc=message["jsonrpc"],
@@ -263,6 +263,37 @@ def _extract_delegation_chain(meta: dict) -> list[DelegationHop]:
 def _extract_delegation_depth(meta: dict) -> int:
     """Extract delegation depth from _meta, defaulting to 0."""
     depth = meta.get("delegation_depth", 0)
-    if not isinstance(depth, int) or depth < 0:
+    if not isinstance(depth, int) or isinstance(depth, bool) or depth < 0:
         raise McpParseError("'_meta.delegation_depth' must be a non-negative integer")
+    return depth
+
+
+def _resolve_delegation_depth(
+    meta: dict, delegation_chain: list[DelegationHop]
+) -> int:
+    """Return the delegation depth to evaluate, checked against the chain.
+
+    The depth limits (L2-004, L2 and L3 policies) are applied to this value, so
+    a caller must not be able to report a depth lower than the number of hops
+    it lists in ``delegation_chain``.
+
+    - If ``delegation_depth`` is omitted, the number of listed hops is used.
+    - If it is lower than the number of listed hops, the request is rejected.
+    - A value higher than the number of listed hops is kept, because it can
+      only make the limits stricter.
+
+    This check is defense in depth for the sample. It cannot detect hops that
+    the caller left out of the chain. Production deployments must derive the
+    depth from a trusted delegation record (see the README).
+    """
+    chain_length = len(delegation_chain)
+    if "delegation_depth" not in meta:
+        return chain_length
+
+    depth = _extract_delegation_depth(meta)
+    if depth < chain_length:
+        raise McpParseError(
+            "'_meta.delegation_depth' is lower than the number of entries in "
+            "'_meta.delegation_chain'"
+        )
     return depth

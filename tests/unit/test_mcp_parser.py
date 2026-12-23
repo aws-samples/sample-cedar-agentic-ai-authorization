@@ -256,3 +256,52 @@ class TestJsonRpcErrorResponse:
         err = McpParseError("bad request")
         resp = err.to_jsonrpc_error()
         assert resp["id"] is None
+
+
+# ── Delegation depth consistency ────────────────────────────────────
+
+
+def _chain_of(length: int) -> list[dict]:
+    return [
+        {
+            "hop": i,
+            "agent_id": f"agent-{i}",
+            "capabilities_granted": ["process_payment"],
+            "timestamp": "2026-04-13T12:00:00Z",
+        }
+        for i in range(length)
+    ]
+
+
+class TestDelegationDepthConsistency:
+    def test_depth_equal_to_chain_length_is_accepted(self) -> None:
+        msg = _make_valid_mcp_message()
+        msg["params"]["_meta"]["delegation_chain"] = _chain_of(6)
+        msg["params"]["_meta"]["delegation_depth"] = 6
+        assert parse_mcp_message(msg).delegation_depth == 6
+
+    @pytest.mark.parametrize("reported", [0, 1, 5])
+    def test_depth_lower_than_chain_length_is_rejected(self, reported: int) -> None:
+        msg = _make_valid_mcp_message()
+        msg["params"]["_meta"]["delegation_chain"] = _chain_of(6)
+        msg["params"]["_meta"]["delegation_depth"] = reported
+        with pytest.raises(McpParseError, match="delegation_depth.*lower"):
+            parse_mcp_message(msg)
+
+    def test_depth_higher_than_chain_length_is_kept(self) -> None:
+        msg = _make_valid_mcp_message()
+        msg["params"]["_meta"]["delegation_chain"] = _chain_of(1)
+        msg["params"]["_meta"]["delegation_depth"] = 4
+        assert parse_mcp_message(msg).delegation_depth == 4
+
+    def test_missing_depth_uses_chain_length(self) -> None:
+        msg = _make_valid_mcp_message()
+        msg["params"]["_meta"]["delegation_chain"] = _chain_of(6)
+        del msg["params"]["_meta"]["delegation_depth"]
+        assert parse_mcp_message(msg).delegation_depth == 6
+
+    def test_boolean_depth_is_rejected(self) -> None:
+        msg = _make_valid_mcp_message()
+        msg["params"]["_meta"]["delegation_depth"] = True
+        with pytest.raises(McpParseError, match="delegation_depth"):
+            parse_mcp_message(msg)
